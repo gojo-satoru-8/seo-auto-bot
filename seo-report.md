@@ -2,9 +2,9 @@
 
 | سایت | وضعیت | زمان | امتیاز | مشکلات |
 |---|---|---|---|---|
-| https://example.com | 200 | 0.08s | **52/100** | عنوان کوتاه (14)، Description ندارد، H1 ندارد |
-| https://gojo-satoru-8.github.io/seo-pro-toolkit/ | 200 | 0.17s | **76/100** | طول Description بد (79)، Canonical ندارد |
-| https://www.wikipedia.org | 200 | 0.14s | **64/100** | عنوان کوتاه (9)، 7 تصویر بدون Alt، Canonical ندارد |
+| https://example.com | 200 | 0.06s | **52/100** | عنوان کوتاه (14)، Description ندارد، H1 ندارد |
+| https://gojo-satoru-8.github.io/seo-pro-toolkit/ | 200 | 0.13s | **76/100** | طول Description بد (79)، Canonical ندارد |
+| https://www.wikipedia.org | 200 | 0.11s | **64/100** | عنوان کوتاه (9)، 7 تصویر بدون Alt، Canonical ندارد |
 
 ## 🔍 جزئیات
 
