@@ -1,0 +1,133 @@
+name: 🤖 SEO Auto Monitor
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 8 * * *'
+
+permissions:
+  contents: write
+
+jobs:
+  seo-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: دریافت کد مخزن
+        uses: actions/checkout@v4
+
+      - name: نصب پایتون
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: نصب کتابخانه‌ها
+        run: pip install requests beautifulsoup4
+
+      - name: اجرای ربات سئو و ساخت گزارش
+        run: |
+          python3 - << 'PYEOF'
+          import re, time, requests
+          from bs4 import BeautifulSoup
+
+          SITES = [
+              "https://example.com",
+              "https://gojo-satoru-8.github.io/seo-pro-toolkit/",
+              "https://www.wikipedia.org",
+          ]
+
+          def check_site(url):
+              res = {
+                  "url": url, "status": 0, "time": 0, "score": 0, "issues": [],
+                  "title": "", "desc_len": 0, "h1": 0, "img_total": 0, "img_no_alt": 0,
+                  "canonical": False, "viewport": False
+              }
+              start = time.time()
+              try:
+                  r = requests.get(url, headers={"User-Agent": "Mozilla/5.0 (SEO-Bot/1.0)"}, timeout=15)
+                  res["status"] = r.status_code
+                  res["time"] = round(time.time() - start, 2)
+                  r.encoding = r.apparent_encoding
+                  soup = BeautifulSoup(r.text, "html.parser")
+
+                  t = soup.find("title")
+                  title = t.get_text(strip=True) if t else ""
+                  res["title"] = title
+                  if not title:
+                      res["issues"].append("عنوان ندارد")
+                  elif len(title) > 60:
+                      res["issues"].append(f"عنوان طولانی ({len(title)})")
+                  elif len(title) < 30:
+                      res["issues"].append(f"عنوان کوتاه ({len(title)})")
+
+                  d = soup.find("meta", attrs={"name": re.compile("^description$", re.I)})
+                  desc = d.get("content", "").strip() if d else ""
+                  res["desc_len"] = len(desc)
+                  if not desc:
+                      res["issues"].append("Description ندارد")
+                  elif len(desc) > 160 or len(desc) < 120:
+                      res["issues"].append(f"طول Description بد ({len(desc)})")
+
+                  h1s = soup.find_all("h1")
+                  res["h1"] = len(h1s)
+                  if len(h1s) == 0:
+                      res["issues"].append("H1 ندارد")
+                  elif len(h1s) > 1:
+                      res["issues"].append(f"چندتا H1 ({len(h1s)})")
+
+                  imgs = soup.find_all("img")
+                  res["img_total"] = len(imgs)
+                  no_alt = [i for i in imgs if not i.get("alt")]
+                  res["img_no_alt"] = len(no_alt)
+                  if no_alt:
+                      res["issues"].append(f"{len(no_alt)} تصویر بدون Alt")
+
+                  res["canonical"] = bool(soup.find("link", rel="canonical"))
+                  if not res["canonical"]:
+                      res["issues"].append("Canonical ندارد")
+
+                  res["viewport"] = bool(soup.find("meta", attrs={"name": re.compile("^viewport$", re.I)}))
+                  if not res["viewport"]:
+                      res["issues"].append("Viewport ندارد")
+
+                  score = 100 - len(res["issues"]) * 12 - (10 if res["time"] > 3 else 0)
+                  res["score"] = max(0, score)
+              except Exception as e:
+                  res["issues"].append(f"خطا: {str(e)[:50]}")
+                  res["score"] = 0
+              return res
+
+          md = ["# 🤖 گزارش خودکار سئو\n"]
+          md.append("| سایت | وضعیت | زمان | امتیاز | مشکلات |")
+          md.append("|---|---|---|---|---|")
+
+          details = []
+          for u in SITES:
+              r = check_site(u)
+              short = "، ".join(r["issues"][:3]) if r["issues"] else "✅ عالی"
+              md.append(f"| {u} | {r['status']} | {r['time']}s | **{r['score']}/100** | {short} |")
+              details.append(r)
+
+          md.append("\n## 🔍 جزئیات\n")
+          for r in details:
+              md.append(f"### {r['url']}")
+              md.append(f"- عنوان: {r['title'] or 'ندارد'}")
+              md.append(f"- Description: {r['desc_len']} کاراکتر")
+              md.append(f"- H1: {r['h1']} | تصاویر: {r['img_total']} (بدون Alt: {r['img_no_alt']})")
+              md.append(f"- Canonical: {'دارد' if r['canonical'] else 'ندارد'} | Viewport: {'دارد' if r['viewport'] else 'ندارد'}")
+              if r["issues"]:
+                  md.append("- مشکلات: " + " | ".join(r["issues"]))
+              md.append("")
+
+          report = "\n".join(md)
+          open("seo-report.md", "w", encoding="utf-8").write(report)
+          print(report)
+          PYEOF
+
+      - name: ذخیره گزارش در مخزن و نمایش در Summary
+        run: |
+          cat seo-report.md >> $GITHUB_STEP_SUMMARY
+          git config user.name "SEO Bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add seo-report.md
+          git diff --staged --quiet || git commit -m "🤖 گزارش خودکار سئو"
+          git push
